@@ -1,13 +1,14 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarClock, Gauge, Receipt } from "lucide-react";
 
 import { Card, StatTile } from "@/components/ui-kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrency } from "@/hooks/useCurrency";
-import { apiFetch } from "@/lib/api-fetch";
+import { ApiError, apiFetch } from "@/lib/api-fetch";
 import type { VehicleRecord } from "@/app/api/vehicles/[vehicleId]/record/route";
 
 /**
@@ -29,6 +30,47 @@ export function VehicleRecordCard({ vehicleId }: { vehicleId: string }) {
   // here is how the same document ends up with two names in one app.
   const td = useTranslations("documents");
   const { fromRON } = useCurrency();
+  const queryClient = useQueryClient();
+  const [km, setKm] = useState("");
+  const [entryError, setEntryError] = useState("");
+
+  // Typing the number is the path that always works. The photo of the car's
+  // screen and the reading lifted off an ITP certificate both end up in the
+  // same table, but neither is always to hand — so this is not a fallback
+  // hidden behind them, it sits on the card.
+  const save = useMutation({
+    mutationFn: (value: number) =>
+      apiFetch(`/api/vehicles/${vehicleId}/odometer`, {
+        method: "POST",
+        body: JSON.stringify({ km: value }),
+      }),
+    onSuccess: () => {
+      setKm("");
+      setEntryError("");
+      void queryClient.invalidateQueries({ queryKey: ["vehicle-record", vehicleId] });
+    },
+    onError: (err) => {
+      // The server refuses a number below the last one, and one that implies
+      // more than a thousand kilometres a day. Both are almost always a typo,
+      // and saying which is what lets someone fix it rather than retry it.
+      const code = err instanceof ApiError ? err.code : null;
+      setEntryError(
+        code === "ODOMETER_DECREASED"
+          ? t("entry_decreased")
+          : code === "ODOMETER_JUMP"
+            ? t("entry_jump")
+            : t("entry_failed"),
+      );
+    },
+  });
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const value = Number(km.replace(/[^0-9.]/g, ""));
+    if (!Number.isFinite(value) || value <= 0) return;
+    save.mutate(value);
+  }
+
   const { data, isLoading } = useQuery({
     queryKey: ["vehicle-record", vehicleId],
     queryFn: () => apiFetch<VehicleRecord>(`/api/vehicles/${vehicleId}/record`),
@@ -38,7 +80,7 @@ export function VehicleRecordCard({ vehicleId }: { vehicleId: string }) {
 
   if (isLoading) return <Skeleton className="h-28 w-full rounded-2xl" />;
 
-  const km = data?.odometerKm;
+  const currentKm = data?.odometerKm;
   const cost = data?.monthCostRon;
   const deadline = data?.nextDeadline;
 
@@ -47,7 +89,7 @@ export function VehicleRecordCard({ vehicleId }: { vehicleId: string }) {
       <div className="flex gap-2">
         <StatTile
           className="flex-1"
-          value={km != null ? `${Math.round(km).toLocaleString()} km` : "—"}
+          value={currentKm != null ? `${Math.round(currentKm).toLocaleString()} km` : "—"}
           label={t("odometer")}
         />
         <StatTile
@@ -89,12 +131,35 @@ export function VehicleRecordCard({ vehicleId }: { vehicleId: string }) {
         </div>
       </Card>
 
-      {km == null && (
-        <p className="text-2xs text-muted-foreground">
-          <Gauge className="mr-1 inline size-3" />
-          {t("no_odometer")}
-        </p>
-      )}
+      <form onSubmit={submit} className="space-y-1.5">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Gauge className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={km}
+              onChange={(e) => setKm(e.target.value)}
+              inputMode="numeric"
+              placeholder={t("entry_placeholder")}
+              aria-label={t("entry_placeholder")}
+              className="h-11 w-full rounded-xl border border-border bg-muted/40 pl-9 pr-3 text-sm tabular-nums outline-none focus:border-primary"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={km.trim() === "" || save.isPending}
+            className="h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          >
+            {t("entry_save")}
+          </button>
+        </div>
+        {entryError ? (
+          <p className="text-2xs text-destructive">{entryError}</p>
+        ) : (
+          <p className="text-2xs text-muted-foreground">
+            {currentKm == null ? t("no_odometer") : t("entry_hint")}
+          </p>
+        )}
+      </form>
       {cost == null && (
         <p className="text-2xs text-muted-foreground">
           <Receipt className="mr-1 inline size-3" />

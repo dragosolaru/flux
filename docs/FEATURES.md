@@ -1559,10 +1559,35 @@ which has only the state that can be true), `isDataFresh` on the record path —
 record has no freshness — the `live_label` and `chip_link_paused` strings in all
 five locales, and `VehicleState.linkPaused`.
 
-**Still to do**, and it is the next thing: `POST /api/vehicles` must accept a
-`kind`, defaulting to your car rather than a simulator, and `AddVehicleModal`
-must ask for the real details plus an opening odometer. Until then a new user can
-still only create demos.
+**The write side, added after the read side shipped without it.** `POST
+/api/vehicles` now takes a `kind` that **defaults to `real`** — a simulator is
+the thing you ask for explicitly, not the thing you get by accident — and an
+optional opening `odometerKm`, because the moment someone is filling in a form
+about their car is the moment they can see its dashboard. A real car seeds no
+simulator snapshot: doing so is how a fabricated battery level ends up presented
+as somebody's own reading.
+
+`POST /api/vehicles/[id]/odometer` records later readings, and
+`VehicleRecordCard` has the field on it rather than behind anything. The photo of
+the car's screen and the reading lifted off an ITP certificate arrive through the
+OCR pipeline into the same table, but neither is always to hand, so typing it is
+the path that always works.
+
+**The two guards are the whole point of that route.** Cost per kilometre is a
+difference between two readings, so one bad reading poisons every figure after
+it — and the dangerous error is not a crash, it is a plausible number: **79,449
+typed as 794,490 looks entirely reasonable** and an average will quietly absorb
+it. An odometer only ever increases, and it increases at a rate a car can
+achieve, so a reading below the previous one and a jump implying more than
+1,000 km a day are both refused with `422` and their own error codes — the card
+then says which happened, because a driver can fix a typo they are told about and
+can only retry one they are not. The gap is measured in days rather than assumed,
+with a floor of an hour so a same-minute correction is bounded rather than
+infinite. Nine tests pin all of it.
+
+**Still to do:** `AddVehicleModal` is still the demo form — a scenario picker and
+no odometer field — so the new default does not reach the UI yet. The API accepts
+a real car; the form does not yet ask for one.
 
 **Key files:** `supabase/migrations/053_vehicle_is_a_record.sql`,
 `src/app/api/vehicles/[vehicleId]/record/route.ts`,

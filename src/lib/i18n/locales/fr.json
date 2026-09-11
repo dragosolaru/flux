@@ -1296,6 +1296,12 @@
     "expires_in": "expire dans {days} jours",
     "no_deadline": "Aucun document n'expire prochainement",
     "no_odometer": "Ajoutez le kilométrage pour le coût au kilomètre.",
-    "no_cost": "Importez une facture pour voir le coût de ce mois."
+    "no_cost": "Importez une facture pour voir le coût de ce mois.",
+    "entry_placeholder": "Kilométrage actuel",
+    "entry_save": "Enregistrer",
+    "entry_hint": "Ajoutez un relevé de temps en temps — deux relevés espacés donnent le coût au kilomètre.",
+    "entry_decreased": "C'est inférieur au dernier relevé. Un compteur ne fait que monter — vérifiez les chiffres.",
+    "entry_jump": "Cela suppose plus de 1 000 km par jour depuis le dernier relevé. Probablement un chiffre en trop.",
+    "entry_failed": "Impossible d'enregistrer le relevé."
   }
 }

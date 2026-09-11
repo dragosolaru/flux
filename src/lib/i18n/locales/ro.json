@@ -1296,6 +1296,12 @@
     "expires_in": "expiră în {days} zile",
     "no_deadline": "Niciun document care expiră curând",
     "no_odometer": "Adaugă kilometrajul ca să calculăm costul pe kilometru.",
-    "no_cost": "Încarcă o factură ca să vezi cât a costat luna aceasta."
+    "no_cost": "Încarcă o factură ca să vezi cât a costat luna aceasta.",
+    "entry_placeholder": "Kilometraj actual",
+    "entry_save": "Salvează",
+    "entry_hint": "Adaugă o citire din când în când — două citiri la distanță dau costul pe kilometru.",
+    "entry_decreased": "E mai mic decât ultima citire. Kilometrajul doar crește — verifică cifrele.",
+    "entry_jump": "Ar însemna peste 1.000 km pe zi de la ultima citire. Probabil o cifră în plus.",
+    "entry_failed": "Nu s-a putut salva citirea."
   }
 }

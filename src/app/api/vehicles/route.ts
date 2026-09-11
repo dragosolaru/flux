@@ -92,10 +92,28 @@ const addVehicleSchema = z.object({
   nickname: z.string().min(1).max(40),
   model: z.string().min(1).max(60).optional(),
   year: z.number().int().min(2010).max(2030).optional(),
+  /**
+   * Which kind of vehicle. **Defaults to the driver's own car**, and that
+   * default is the point.
+   *
+   * This route used to create simulators and nothing else — its own comment
+   * said so, because a real car arrived through the Tesla OAuth flow. When that
+   * flow was deleted the app was left unable to add the only kind of vehicle
+   * the paid product is about: a record with documents and costs against it.
+   */
+  kind: z.enum(["real", "demo"]).default("real"),
+  /** Only meaningful for a demo; a real car has no scenario to simulate. */
   scenarioId: z.string().default("commuter"),
+  /**
+   * Opening odometer, optional. Asked for here because it is the one moment the
+   * driver is already looking at the car, and because two readings apart in
+   * time are what make cost per kilometre possible at all — the first one has
+   * to come from somewhere.
+   */
+  odometerKm: z.number().min(0).max(2_000_000).optional(),
 });
 
-// POST /api/vehicles — add a mock vehicle
+// POST /api/vehicles — add your own car, or a simulator
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -125,7 +143,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { brand, nickname, model, year, scenarioId } = parsed.data;
+  const { brand, nickname, model, year, kind, scenarioId, odometerKm } = parsed.data;
 
   const profile = getBrand(brand);
   if (!profile) {
@@ -137,10 +155,11 @@ export async function POST(req: NextRequest) {
 
   const supabase = createSupabaseAdminClient();
 
-  // This route creates simulators only (data_source: "mock" below); a real car
-  // arrives through the Tesla connect flow. Passing that explicitly keeps the
-  // demo limit and the linked-car limit from being the same number.
-  const vehicleCheck = await canAddVehicle(userId, "mock");
+  // Passed explicitly so the demo allowance and the real-car allowance stay
+  // separate numbers — a driver trying two simulators has not used up the one
+  // car their plan includes.
+  const dataSource = kind === "demo" ? "mock" : "real";
+  const vehicleCheck = await canAddVehicle(userId, dataSource);
   if (!vehicleCheck.allowed) {
     return NextResponse.json({ message: vehicleCheck.message }, { status: 402 });
   }
@@ -154,7 +173,7 @@ export async function POST(req: NextRequest) {
       nickname,
       model: model ?? null,
       year: year ?? null,
-      data_source: "mock",
+      data_source: dataSource,
       is_active: true,
     })
     .select("id")
@@ -165,9 +184,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 
-  // Seed initial mock state
-  const snapshot = createInitialSnapshot(vehicle.id, nickname, brand, scenario.id, model ?? null);
-  await saveSnapshot(vehicle.id, null, snapshot);
+  // A simulator needs a state to tick; a real car needs the opposite — nothing
+  // invented about it, ever. Seeding one for a real car is how a fabricated
+  // battery level ends up presented as somebody's own reading.
+  if (dataSource === "mock") {
+    const snapshot = createInitialSnapshot(vehicle.id, nickname, brand, scenario.id, model ?? null);
+    await saveSnapshot(vehicle.id, null, snapshot);
+  }
+
+  if (odometerKm != null) {
+    const { error: odoErr } = await supabase.from("odometer_readings").insert({
+      vehicle_id: vehicle.id,
+      km: odometerKm,
+      source: "manual",
+    });
+    // The car is created either way. Losing the opening reading is a missing
+    // number the driver can retype; failing the whole request over it would
+    // lose the car they just filled a form in for.
+    if (odoErr) logServer("warn", "vehicles/POST", `odometer: ${odoErr.message}`);
+  }
 
   return NextResponse.json({ id: vehicle.id }, { status: 201 });
 }

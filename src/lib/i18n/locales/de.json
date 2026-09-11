@@ -1296,6 +1296,12 @@
     "expires_in": "läuft in {days} Tagen ab",
     "no_deadline": "Kein Dokument läuft demnächst ab",
     "no_odometer": "Kilometerstand eintragen für die Kosten pro Kilometer.",
-    "no_cost": "Lade eine Rechnung hoch, um die Kosten dieses Monats zu sehen."
+    "no_cost": "Lade eine Rechnung hoch, um die Kosten dieses Monats zu sehen.",
+    "entry_placeholder": "Aktueller Kilometerstand",
+    "entry_save": "Speichern",
+    "entry_hint": "Trage ab und zu einen Stand ein — zwei Werte mit Abstand ergeben die Kosten pro Kilometer.",
+    "entry_decreased": "Das ist niedriger als der letzte Stand. Ein Kilometerzähler steigt nur — prüfe die Ziffern.",
+    "entry_jump": "Das wären über 1.000 km pro Tag seit dem letzten Stand. Wahrscheinlich eine Ziffer zu viel.",
+    "entry_failed": "Der Stand konnte nicht gespeichert werden."
   }
 }

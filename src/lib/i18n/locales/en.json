@@ -1296,6 +1296,12 @@
     "expires_in": "expires in {days} days",
     "no_deadline": "No document expiring soon",
     "no_odometer": "Add your mileage to get cost per kilometre.",
-    "no_cost": "Upload a bill to see what this month cost."
+    "no_cost": "Upload a bill to see what this month cost.",
+    "entry_placeholder": "Current mileage",
+    "entry_save": "Save",
+    "entry_hint": "Add a reading now and then — two readings apart in time give cost per kilometre.",
+    "entry_decreased": "That is lower than the last reading. An odometer only goes up — check the digits.",
+    "entry_jump": "That implies over 1,000 km a day since the last reading. Probably one digit too many.",
+    "entry_failed": "Could not save the reading."
   }
 }

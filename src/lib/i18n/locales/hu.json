@@ -1296,6 +1296,12 @@
     "expires_in": "{days} nap múlva jár le",
     "no_deadline": "Nincs hamarosan lejáró dokumentum",
     "no_odometer": "Add meg a kilométerórát a kilométerenkénti költséghez.",
-    "no_cost": "Tölts fel egy számlát, hogy lásd a havi költséget."
+    "no_cost": "Tölts fel egy számlát, hogy lásd a havi költséget.",
+    "entry_placeholder": "Jelenlegi kilométeróra",
+    "entry_save": "Mentés",
+    "entry_hint": "Rögzíts időnként egy állást — két, időben távoli érték adja a kilométerenkénti költséget.",
+    "entry_decreased": "Ez kevesebb az előző állásnál. A kilométeróra csak nő — ellenőrizd a számokat.",
+    "entry_jump": "Ez napi 1000 km-nél többet jelentene az előző állás óta. Valószínűleg egy számjegy több.",
+    "entry_failed": "Az állást nem sikerült elmenteni."
   }
 }
