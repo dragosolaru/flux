@@ -140,7 +140,16 @@
       "vin_label": "NIV (optionnel)",
       "vin_placeholder": "ex : 5YJ3E1EA1LF000001",
       "clear_vin": "Effacer le NIV",
-      "vin_detected": "Détecté : {variant} ({year})"
+      "vin_detected": "Détecté : {variant} ({year})",
+      "kind_label": "Qu'ajoutes-tu ?",
+      "kind_real": "Ma voiture",
+      "kind_real_desc": "Documents, coûts, kilomètres",
+      "kind_demo": "Simulateur",
+      "kind_demo_desc": "Données générées, pour essayer",
+      "field_odometer": "Kilométrage actuel (facultatif)",
+      "field_odometer_placeholder": "ex. 79449",
+      "field_odometer_hint": "Le premier relevé. Le coût au kilomètre se calcule à partir de l'écart entre deux relevés — tu peux en ajouter d'autres à tout moment.",
+      "error_odometer_invalid": "Le kilométrage doit être un nombre supérieur à zéro."
     },
     "connectTesla": {
       "permission": [

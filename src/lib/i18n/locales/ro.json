@@ -140,7 +140,16 @@
       "vin_label": "VIN (opțional)",
       "vin_placeholder": "ex: 5YJ3E1EA1LF000001",
       "clear_vin": "Șterge VIN",
-      "vin_detected": "Detectat: {variant} ({year})"
+      "vin_detected": "Detectat: {variant} ({year})",
+      "kind_label": "Ce adaugi?",
+      "kind_real": "Mașina mea",
+      "kind_real_desc": "Documente, costuri, kilometri",
+      "kind_demo": "Simulator",
+      "kind_demo_desc": "Date generate, pentru încercat",
+      "field_odometer": "Kilometraj actual (opțional)",
+      "field_odometer_placeholder": "ex: 79449",
+      "field_odometer_hint": "Prima citire. Costul pe kilometru se calculează din diferența dintre două citiri — poți adăuga oricând altele.",
+      "error_odometer_invalid": "Kilometrajul trebuie să fie un număr mai mare decât zero."
     },
     "connectTesla": {
       "permission": [

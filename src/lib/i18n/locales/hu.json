@@ -140,7 +140,16 @@
       "vin_label": "VIN (opcionális)",
       "vin_placeholder": "pl.: 5YJ3E1EA1LF000001",
       "clear_vin": "VIN törlése",
-      "vin_detected": "Felismert: {variant} ({year})"
+      "vin_detected": "Felismert: {variant} ({year})",
+      "kind_label": "Mit adsz hozzá?",
+      "kind_real": "Az autóm",
+      "kind_real_desc": "Dokumentumok, költségek, kilométerek",
+      "kind_demo": "Szimulátor",
+      "kind_demo_desc": "Generált adatok, kipróbáláshoz",
+      "field_odometer": "Jelenlegi kilométeróra-állás (nem kötelező)",
+      "field_odometer_placeholder": "pl. 79449",
+      "field_odometer_hint": "Az első leolvasás. A kilométerenkénti költség két leolvasás különbségéből jön ki — továbbiakat bármikor hozzáadhatsz.",
+      "error_odometer_invalid": "A kilométeróra-állás nullánál nagyobb szám legyen."
     },
     "connectTesla": {
       "permission": [

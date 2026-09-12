@@ -4,7 +4,7 @@ import { cloneElement, isValidElement, useEffect, useRef, useState, type ChangeE
 import type { ReactElement, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle, CheckCircle2, Lock, PlusCircle, X } from "lucide-react";
+import { CheckCircle, CheckCircle2, Gauge, Lock, PlusCircle, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,14 @@ import { decodeTeslaVin, type VinInfo } from "@/lib/brands/tesla/vin-decoder";
 const TESLA_MODELS = ["Model 3", "Model Y", "Model S", "Model X"];
 const SCENARIO_VALUES = ["commuter", "weekend-errands", "road-trip", "vacation"] as const;
 type ScenarioValue = typeof SCENARIO_VALUES[number];
+
+/**
+ * Whose car this is. The API has defaulted to `real` since the Tesla flow was
+ * removed, but this form kept posting only `scenarioId` — so every car anyone
+ * added was silently a simulator with a scenario attached, and the paid product
+ * (documents and costs against your own car) had no way in.
+ */
+type Kind = "real" | "demo";
 
 type Step = "details" | "success";
 
@@ -47,6 +55,8 @@ export function AddVehicleModal({ trigger, open: controlledOpen, onOpenChange }:
   const [nickname, setNickname] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [scenario, setScenario] = useState<ScenarioValue>("commuter");
+  const [kind, setKind] = useState<Kind>("real");
+  const [odometer, setOdometer] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [createdId, setCreatedId] = useState("");
@@ -69,6 +79,8 @@ export function AddVehicleModal({ trigger, open: controlledOpen, onOpenChange }:
     setNickname("");
     setYear(String(new Date().getFullYear()));
     setScenario("commuter");
+    setKind("real");
+    setOdometer("");
     setError("");
     setCreatedId("");
     setVin("");
@@ -101,6 +113,16 @@ export function AddVehicleModal({ trigger, open: controlledOpen, onOpenChange }:
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!nickname.trim()) { setError(t("add_vehicle.error_nickname_required")); return; }
+
+    // Blank is fine — the field is optional and a reading can be typed later on
+    // the car's own card. A typed non-number is not: it would be dropped
+    // silently and the driver would think the mileage was saved.
+    const km = odometer.trim() === "" ? null : Number(odometer.replace(/[^0-9.]/g, ""));
+    if (kind === "real" && km !== null && (!Number.isFinite(km) || km <= 0)) {
+      setError(t("add_vehicle.error_odometer_invalid"));
+      return;
+    }
+
     setLoading(true);
     setError("");
     try {
@@ -112,7 +134,11 @@ export function AddVehicleModal({ trigger, open: controlledOpen, onOpenChange }:
           nickname: nickname.trim(),
           model: model || undefined,
           year: parseInt(year) || undefined,
-          scenarioId: scenario,
+          kind,
+          // A real car has no scenario to simulate; the API ignores it, but
+          // sending one anyway is how this form came to create simulators.
+          ...(kind === "demo" ? { scenarioId: scenario } : {}),
+          ...(kind === "real" && km !== null ? { odometerKm: km } : {}),
         }),
       });
       const data = await res.json() as { id?: string; message?: string };
@@ -224,6 +250,37 @@ export function AddVehicleModal({ trigger, open: controlledOpen, onOpenChange }:
 
               {step === "details" && !isFreeTierBlocked && (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {/*
+                    First question, because it changes what the rest of the form
+                    is for. Your own car wants a mileage reading; a simulator
+                    wants a scenario to tick through. Asking both of everyone is
+                    how you end up with a demo battery presented as a real one.
+                  */}
+                  <div className="space-y-2">
+                    <Label>{t("add_vehicle.kind_label")}</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["real", "demo"] as const).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setKind(k)}
+                          aria-pressed={kind === k}
+                          className={cn(
+                            "rounded-[10px] border p-3 text-left transition-colors",
+                            kind === k
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "hover:bg-muted",
+                          )}
+                        >
+                          <div className="text-xs font-semibold">{t(`add_vehicle.kind_${k}`)}</div>
+                          <div className="mt-0.5 text-[11px] text-muted-foreground">
+                            {t(`add_vehicle.kind_${k}_desc`)}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5">
                     <Label htmlFor="model">{t("add_vehicle.field_model")}</Label>
                     <select
@@ -303,27 +360,51 @@ export function AddVehicleModal({ trigger, open: controlledOpen, onOpenChange }:
                     )}
                   </div>
 
-                  <div className="space-y-2">
-                    <Label>{t("add_vehicle.field_scenario")}</Label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {SCENARIO_VALUES.map((sv) => (
-                        <button
-                          key={sv}
-                          type="button"
-                          onClick={() => setScenario(sv)}
-                          className={cn(
-                            "rounded-[10px] border p-3 text-left transition-colors",
-                            scenario === sv
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "hover:bg-muted",
-                          )}
-                        >
-                          <div className="text-xs font-semibold">{tScenarios(`${sv}.label`)}</div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">{tScenarios(`${sv}.desc`)}</div>
-                        </button>
-                      ))}
+                  {kind === "real" ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="odometer">{t("add_vehicle.field_odometer")}</Label>
+                      <div className="relative">
+                        <Gauge className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                          id="odometer"
+                          value={odometer}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => setOdometer(e.target.value)}
+                          inputMode="numeric"
+                          placeholder={t("add_vehicle.field_odometer_placeholder")}
+                          className="auth-input w-full pl-9 tabular-nums"
+                        />
+                      </div>
+                      {/*
+                        Cost per kilometre is a difference between two readings.
+                        Asked here because this is the one moment the driver is
+                        already at the car — and the first reading has to come
+                        from somewhere.
+                      */}
+                      <p className="text-xs text-muted-foreground">{t("add_vehicle.field_odometer_hint")}</p>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label>{t("add_vehicle.field_scenario")}</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {SCENARIO_VALUES.map((sv) => (
+                          <button
+                            key={sv}
+                            type="button"
+                            onClick={() => setScenario(sv)}
+                            className={cn(
+                              "rounded-[10px] border p-3 text-left transition-colors",
+                              scenario === sv
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "hover:bg-muted",
+                            )}
+                          >
+                            <div className="text-xs font-semibold">{tScenarios(`${sv}.label`)}</div>
+                            <div className="mt-0.5 text-[11px] text-muted-foreground">{tScenarios(`${sv}.desc`)}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {error && (
                     <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -346,7 +427,11 @@ export function AddVehicleModal({ trigger, open: controlledOpen, onOpenChange }:
                       Tesla · {model} · {year}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {tScenarios(`${scenario}.label`)}
+                      {kind === "demo"
+                        ? tScenarios(`${scenario}.label`)
+                        : odometer.trim() === ""
+                          ? t("add_vehicle.kind_real")
+                          : `${Math.round(Number(odometer.replace(/[^0-9.]/g, ""))).toLocaleString()} km`}
                     </p>
                   </div>
                   <div className="flex w-full gap-2 pt-2">

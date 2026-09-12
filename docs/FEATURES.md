@@ -1585,11 +1585,26 @@ can only retry one they are not. The gap is measured in days rather than assumed
 with a floor of an hour so a same-minute correction is bounded rather than
 infinite. Nine tests pin all of it.
 
-**Still to do:** `AddVehicleModal` is still the demo form — a scenario picker and
-no odometer field — so the new default does not reach the UI yet. The API accepts
-a real car; the form does not yet ask for one.
+**And the form now asks.** `AddVehicleModal` opens with the question that
+changes the rest of it — *my car* or *simulator* — starting on **my car**, and
+posts the `kind` it was told. Your own car gets a mileage field; a simulator gets
+the scenario grid. Neither gets the other: a real car has no scenario to
+simulate, and sending one anyway is precisely how this form came to create
+simulators while the route had already defaulted to `real`. A mileage that is not
+a number is refused rather than dropped, because dropping it silently leaves the
+driver believing the reading was saved.
+
+Nothing type-checks across that boundary — JSON on one side, a zod schema on the
+other, and `kind` optional — so `add-vehicle-contract.test.ts` reads both files
+and pins the agreement in eight assertions. The bug was a field one side forgot;
+a shape check across both is what catches it.
+
+**How to use it:** the *Add vehicle* button in the top bar or on `/garage`.
 
 **Key files:** `supabase/migrations/053_vehicle_is_a_record.sql`,
+`src/app/api/vehicles/route.ts`,
 `src/app/api/vehicles/[vehicleId]/record/route.ts`,
+`src/components/onboarding/AddVehicleModal.tsx`,
+`src/components/onboarding/__tests__/add-vehicle-contract.test.ts`,
 `src/components/vehicle/VehicleRecordCard.tsx`,
 `src/app/(dashboard)/dashboard/dashboard-client.tsx`, `src/types/vehicle.ts`.

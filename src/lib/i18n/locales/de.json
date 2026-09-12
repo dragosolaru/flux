@@ -140,7 +140,16 @@
       "vin_label": "VIN (optional)",
       "vin_placeholder": "z.B. 5YJ3E1EA1LF000001",
       "clear_vin": "VIN löschen",
-      "vin_detected": "Erkannt: {variant} ({year})"
+      "vin_detected": "Erkannt: {variant} ({year})",
+      "kind_label": "Was fügst du hinzu?",
+      "kind_real": "Mein Auto",
+      "kind_real_desc": "Dokumente, Kosten, Kilometer",
+      "kind_demo": "Simulator",
+      "kind_demo_desc": "Generierte Daten zum Ausprobieren",
+      "field_odometer": "Aktueller Kilometerstand (optional)",
+      "field_odometer_placeholder": "z. B. 79449",
+      "field_odometer_hint": "Der erste Stand. Die Kosten pro Kilometer ergeben sich aus der Differenz zweier Stände — weitere kannst du jederzeit nachtragen.",
+      "error_odometer_invalid": "Der Kilometerstand muss eine Zahl größer als null sein."
     },
     "connectTesla": {
       "permission": [
