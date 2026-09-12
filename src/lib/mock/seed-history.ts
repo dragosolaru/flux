@@ -294,10 +294,15 @@ export async function seedMockHistory(
       period_end: periodEnd.toISOString().slice(0, 10),
       total_kwh: homeKwh,
       vehicle_kwh_attributed: vehicleKwh,
+      // The bill as issued covers the whole household (`homeKwh`); `cost_ron`
+      // is the car's share of it (`vehicleKwh`). Seeding the household total
+      // here made every demo car's cost per kilometre about twice what its own
+      // charging came to — and it looked plausible, because the only thing
+      // wrong with it was which of two numbers it was.
       original_amount: Math.round(homeKwh * HOME_PRICE_RON_PER_KWH * 100) / 100,
       original_currency: "RON",
       exchange_rate: 1,
-      cost_ron: Math.round(homeKwh * HOME_PRICE_RON_PER_KWH * 100) / 100,
+      cost_ron: Math.round(vehicleKwh * HOME_PRICE_RON_PER_KWH * 100) / 100,
       provider_name: "Enel Energie",
       is_manually_edited: false,
     });

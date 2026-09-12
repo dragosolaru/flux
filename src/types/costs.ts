@@ -113,14 +113,23 @@ export interface VaultDocument {
 }
 
 export interface CostAggregation {
+  /** Every RON figure here is already this vehicle's share. See `/api/costs`. */
   totalCostRon: number;
   totalKwh: number;
   homeKwh: number;
   publicKwh: number;
   homeCostRon: number;
   publicCostRon: number;
-  costPerKmHome: number | null;
-  costPerKmPublic: number | null;
+  /**
+   * The only cost-per-kilometre that can be computed.
+   *
+   * `costPerKmHome` and `costPerKmPublic` used to sit beside it, each dividing
+   * one source's cost by **all** the kilometres driven — which is not a cost per
+   * kilometre when charging at home, it is that source's contribution to the
+   * blended figure wearing a name it cannot support. Splitting it honestly would
+   * need the kilometres driven on home energy specifically, and nothing records
+   * which electrons moved a car. Both were unused; both are gone.
+   */
   costPerKmBlended: number | null;
   whPerKm: number | null;
   monthlyTrend: MonthlyBucket[];

@@ -19,12 +19,40 @@ const QuerySchema = z.object({
   to: z.string().optional(),
 });
 
+/**
+ * **`energy_costs.cost_ron` is the amount attributed to this vehicle, in RON.**
+ *
+ * One meaning, decided here and enforced at every writer, because three of them
+ * disagreed and the disagreement was invisible: the pipeline stored the
+ * attributed share, this reader re-applied the attribution ratio on top of it
+ * (so a home bill where the car took 30% was counted as 9%), and a manual edit
+ * overwrote it with the whole bill.
+ *
+ * Attributed is the meaning that survives, for one reason: the full document
+ * total is not lost by choosing it. `original_amount` × `exchange_rate` is the
+ * bill as issued, and it is kept on every row. The reverse is not true — from a
+ * full bill and a kWh ratio the attributed figure can only be recomputed, and a
+ * figure that has to be recomputed at each read site is a figure that will be
+ * recomputed differently at each read site. Which is what happened.
+ */
 interface EnergyCostRow {
   document_type: string;
   total_kwh: number | null;
   vehicle_kwh_attributed: number | null;
+  /** Already this vehicle's share. Do not multiply by the ratio again. */
   cost_ron: number;
   period_start: string;
+}
+
+/**
+ * An inclusive upper bound on a bare date means the whole of that day.
+ *
+ * `lte("started_at", "2026-09-30")` compares against midnight, so every trip
+ * that day is outside the window — the last day's kilometres vanish while its
+ * costs remain, and cost per kilometre comes out high for no visible reason.
+ */
+function endOfDay(bound: string): string {
+  return bound.length === 10 ? `${bound}T23:59:59.999Z` : bound;
 }
 
 export async function GET(request: Request) {
@@ -60,7 +88,12 @@ export async function GET(request: Request) {
     .eq("vehicle_id", parsed.data.vehicleId)
     .order("period_start", { ascending: false });
 
-  if (parsed.data.from) query = query.gte("period_start", parsed.data.from);
+  // A billing period is a span, so the test is overlap, not containment. Asking
+  // only whether `period_start` falls inside the window drops a bill that
+  // straddles the edge — an Aug 15 – Sep 15 bill disappears from September
+  // entirely, and September then shows kilometres with no cost against them,
+  // which reads as a month of free driving rather than as a missing bill.
+  if (parsed.data.from) query = query.gte("period_end", parsed.data.from);
   if (parsed.data.to) query = query.lte("period_start", parsed.data.to);
 
   const { data: rows, error } = await query;
@@ -104,7 +137,7 @@ export async function GET(request: Request) {
     .select("distance_km, start_odometer_km, end_odometer_km")
     .eq("vehicle_id", parsed.data.vehicleId);
   if (parsed.data.from) tripQuery = tripQuery.gte("started_at", parsed.data.from);
-  if (parsed.data.to) tripQuery = tripQuery.lte("started_at", parsed.data.to);
+  if (parsed.data.to) tripQuery = tripQuery.lte("started_at", endOfDay(parsed.data.to));
 
   const { data: trips } = await tripQuery;
   const totalKm = (trips ?? []).reduce(
@@ -119,16 +152,12 @@ export async function GET(request: Request) {
     0,
   );
 
-  // For home bills, cost_ron is the full bill. Only the vehicle's attributed
-  // proportion (vehicle_kwh_attributed / total_kwh) belongs to the car.
-  const homeAttributedCostRon = homeRows.reduce((s, r) => {
-    if (r.total_kwh && r.vehicle_kwh_attributed && r.total_kwh > 0) {
-      return s + r.cost_ron * (r.vehicle_kwh_attributed / r.total_kwh);
-    }
-    return s + r.cost_ron;
-  }, 0);
-  const attributedTotalCostRon = homeAttributedCostRon + publicCostRon;
-
+  // `totalCostRon` is the base for everything below. There is no second,
+  // separately-attributed total any more: the rows already hold this vehicle's
+  // share, so the sum of them is it. The savings chip and the cost-per-kilometre
+  // chip used to be computed from two different totals, which is how the same
+  // screen could show a cost per kilometre that did not reconcile with its own
+  // saving.
   const result: CostAggregation & { petrolEquivalentCostRon: number; totalKm: number } = {
     totalCostRon,
     totalKwh,
@@ -136,9 +165,7 @@ export async function GET(request: Request) {
     publicKwh,
     homeCostRon,
     publicCostRon,
-    costPerKmHome: totalKm > 0 && homeAttributedCostRon > 0 ? homeAttributedCostRon / totalKm : null,
-    costPerKmPublic: totalKm > 0 && publicCostRon > 0 ? publicCostRon / totalKm : null,
-    costPerKmBlended: totalKm > 0 && attributedTotalCostRon > 0 ? attributedTotalCostRon / totalKm : null,
+    costPerKmBlended: totalKm > 0 && totalCostRon > 0 ? totalCostRon / totalKm : null,
     whPerKm: totalKm > 0 && totalKwh > 0 ? (totalKwh * 1000) / totalKm : null,
     monthlyTrend,
     petrolEquivalentCostRon: PETROL_COST_PER_KM * totalKm,

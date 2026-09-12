@@ -285,11 +285,52 @@ away is not undone on re-render.
 - `POST /api/documents` — file upload (10 MB max; processes in background via `after()`); `GET /api/documents` lists with signed URLs (user-scoped + ownership-checked; stuck docs >5 min map to `error: processing-timeout`).
 - `GET/DELETE /api/documents/[documentId]`.
 - `POST /api/documents/recover` — claim unmatched documents.
-- `GET /api/costs` — aggregation (total, home/public split, cost/km, petrol comparison, monthly trend; `homeKwh`/`publicKwh` both use `vehicle_kwh_attributed ?? total_kwh ?? 0`). `GET /api/costs/export` — CSV.
+- `GET /api/costs` — aggregation (total, home/public split, `costPerKmBlended`, petrol comparison, monthly trend; `homeKwh`/`publicKwh` both use `vehicle_kwh_attributed ?? total_kwh ?? 0`). Every RON figure it returns is already this vehicle's share — see below. `GET /api/costs/export` — CSV.
 
 **Constants:** `PETROL_PRICE_RON = 7.5` (static RO national average; BNR has no fuel rate), `PETROL_L_PER_100KM = 7`.
 
-**Key files:** `src/lib/ai/document-parser.ts`, `src/lib/ai/prompts/{document-extraction,car-document-extraction}.ts`, `src/lib/costs/{processor,attribution,session-matcher}.ts`, `src/lib/external/bnr/client.ts`, `src/app/api/costs/route.ts`, `src/app/(dashboard)/costs/costs-client.tsx`, `src/components/costs/{IngestCard,DocumentStatusCard}.tsx`.
+### `energy_costs.cost_ron` means one thing
+
+**This vehicle's share of the document, in RON.** Already attributed — reading
+code must not multiply by `vehicle_kwh_attributed / total_kwh` again.
+
+Four writers disagreed about that column and nothing could tell, because each
+put a plausible number into a money column and each was locally consistent. The
+pipeline wrote the attributed share; `/api/costs` re-applied the ratio on top,
+so **a home bill where the car took 30% was counted as 9%**; a manual edit
+overwrote it with the entire household bill; the demo seeder did the same, which
+is why every demo car's cost per kilometre was about double its own charging.
+
+Attributed wins because choosing it loses nothing: `original_amount ×
+exchange_rate` is the document as issued and stays on every row. The reverse does
+not hold — a figure that must be recomputed at each read site is a figure that
+*will* be recomputed differently at each read site.
+
+Migration `054` writes the meaning onto the columns themselves (including
+`charging_sessions.cost_ron`, which is a session's **full** cost — one consumer,
+no share to take — so the two stop being read as the same thing).
+`cost-ron-meaning.test.ts` reads all four writers together in 14 assertions; six
+of them fail against the code as it was.
+
+**Three more defects fell out of the same decision:**
+
+- **The savings chip and the cost/km chip no longer use different bases.** There
+  was a `totalCostRon` and an `attributedTotalCostRon`, so one screen could show
+  a cost per kilometre that did not reconcile with its own petrol saving. There
+  is one total now.
+- **`costPerKmHome` / `costPerKmPublic` are gone.** Each divided one source's
+  cost by **all** the kilometres driven, which is that source's contribution to
+  the blended figure wearing a name it cannot support. Splitting it honestly
+  needs the kilometres driven on home energy, and nothing records which electrons
+  moved a car. Both were unused.
+- **The day lost at the period edge.** `lte("started_at", "2026-09-30")` compares
+  against midnight, so the last day's kilometres vanished while its costs stayed
+  and cost/km came out high for no visible reason (`endOfDay()`). And a billing
+  period is a span, so the window test is now overlap: an Aug 15 – Sep 15 bill
+  used to disappear from September entirely, leaving a month of kilometres with
+  no cost against them — which reads as free driving, not as a missing bill.
+
+**Key files:** `src/lib/ai/document-parser.ts`, `src/lib/ai/prompts/{document-extraction,car-document-extraction}.ts`, `src/lib/costs/{processor,attribution,session-matcher}.ts`, `src/lib/costs/__tests__/cost-ron-meaning.test.ts`, `supabase/migrations/054_cost_ron_means_one_thing.sql`, `src/lib/external/bnr/client.ts`, `src/app/api/costs/route.ts`, `src/app/api/documents/[documentId]/route.ts`, `src/app/(dashboard)/costs/costs-client.tsx`, `src/components/costs/{IngestCard,DocumentStatusCard}.tsx`.
 
 **Dependencies:** Anthropic Vision, Supabase Storage, BNR exchange-rate XML.
 

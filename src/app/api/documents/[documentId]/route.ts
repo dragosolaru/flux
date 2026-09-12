@@ -100,12 +100,6 @@ export async function PATCH(
   }
 
   const updates: Record<string, unknown> = { is_manually_edited: true };
-  if (costRon !== undefined) {
-    updates.original_amount = parsed.data.original_amount;
-    updates.original_currency = originalCurrency;
-    updates.exchange_rate = exchangeRate;
-    updates.cost_ron = costRon;
-  }
   if (parsed.data.total_kwh !== undefined) updates.total_kwh = parsed.data.total_kwh;
   if (parsed.data.vehicle_kwh_attributed !== undefined) updates.vehicle_kwh_attributed = parsed.data.vehicle_kwh_attributed;
   if (parsed.data.provider_name !== undefined) updates.provider_name = parsed.data.provider_name;
@@ -115,11 +109,32 @@ export async function PATCH(
   // Check if an energy_cost record already exists for this document
   const { data: existing } = await supabase
     .from("energy_costs")
-    .select("id")
+    .select("id, total_kwh, vehicle_kwh_attributed")
     .eq("document_id", documentId)
     .maybeSingle();
 
   if (existing) {
+    if (costRon !== undefined) {
+      // The amount typed in is the amount **on the document** — the whole bill.
+      // `cost_ron` is this vehicle's share of it, so the attribution ratio has
+      // to be re-applied here. Writing the full bill (which this route did) let
+      // one manual edit triple a household's electricity against the car, and
+      // nothing downstream could tell: a bigger number in a cost column looks
+      // like a bigger bill.
+      const row = existing as { total_kwh: number | null; vehicle_kwh_attributed: number | null };
+      const totalKwh = parsed.data.total_kwh ?? row.total_kwh;
+      const vehicleKwh = parsed.data.vehicle_kwh_attributed ?? row.vehicle_kwh_attributed;
+      const fraction =
+        totalKwh && vehicleKwh != null && totalKwh > 0
+          ? Math.min(vehicleKwh / totalKwh, 1)
+          : 1;
+
+      updates.original_amount = parsed.data.original_amount;
+      updates.original_currency = originalCurrency;
+      updates.exchange_rate = exchangeRate;
+      updates.cost_ron = costRon * fraction;
+    }
+
     // Defense-in-depth: scope the update to the already-ownership-verified
     // vehicle, not just the document_id.
     const { error } = await supabase
@@ -151,6 +166,10 @@ export async function PATCH(
       document_type: "home_bill",
       period_start: parsed.data.period_start ?? (pj?.period_start as string | null) ?? today,
       period_end: parsed.data.period_end ?? (pj?.period_end as string | null) ?? today,
+      // Ratio 1, deliberately: confirming a document by hand attributes all of
+      // it to the car, so the attributed cost and the document total coincide.
+      // That keeps `cost_ron`'s meaning intact rather than making an exception
+      // to it.
       total_kwh: parsed.data.total_kwh ?? null,
       vehicle_kwh_attributed: parsed.data.total_kwh ?? null,
       original_amount: parsed.data.original_amount ?? 0,

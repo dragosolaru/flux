@@ -80,7 +80,7 @@ export const ROADMAP: Milestone[] = [
     gate: 2,
     goal: "Costurile raportează suma corectă",
     nextStep:
-      "Întâi decide un singur înțeles pentru energy_costs.cost_ron, apoi repară cele patru rămase: ziua pierdută la marginea perioadei, cipul de economie și cipurile de cost/km care folosesc baze diferite, și costPerKmHome care împarte costul de acasă la kilometrii totali.",
+      "Rezolvat. energy_costs.cost_ron înseamnă un singur lucru — partea mașinii, în lei — la toți cei patru scriitori, iar migrarea 054 scrie înțelesul pe coloană. Au căzut odată cu el: dubla atribuire la citire (30% deveneau 9%), cele două baze diferite dintre cipul de economie și cipul de cost/km, costPerKmHome și costPerKmPublic (ștearse — nu se pot calcula), și ziua pierdută la marginea perioadei.",
     cost:
       "Numărul pentru care există produsul e greșit și nimic nu semnalează asta. Oamenii nu reclamă — pur și simplu nu mai au încredere.",
   },
