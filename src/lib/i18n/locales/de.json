@@ -590,7 +590,12 @@
     "manual_plate_label": "Kennzeichen",
     "manual_save_btn": "Speichern",
     "manual_cancel_btn": "Abbrechen",
-    "manual_save_success": "Ausgabe gespeichert"
+    "manual_save_success": "Ausgabe gespeichert",
+    "km_missing": "Keine km",
+    "gap_km_none": "Kosten pro km brauchen einen Kilometerstand. Für dieses Auto gibt es noch keinen.",
+    "gap_km_second": "Kosten pro km brauchen zwei zeitlich getrennte Stände. Es gibt nur einen.",
+    "gap_km_cta": "Stand hinzufügen",
+    "gap_cost_none": "Kosten pro km brauchen eine Rechnung oder einen Beleg. Die Kilometer sind da."
   },
   "energy": {
     "smart_charge_title": "Intelligentes Laden",
@@ -1163,6 +1168,10 @@
     "test": {
       "title": "Flux-Testbenachrichtigung",
       "body": "Push-Benachrichtigungen funktionieren."
+    },
+    "odometer_month_end": {
+      "title": "Kilometerstand des Monats",
+      "body": "Der Monat endet. Trag den Kilometerstand für {name} ein, damit die Kosten pro km berechnet werden können."
     }
   },
   "v2": {

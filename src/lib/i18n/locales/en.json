@@ -590,7 +590,12 @@
     "manual_plate_label": "License plate",
     "manual_save_btn": "Save",
     "manual_cancel_btn": "Cancel",
-    "manual_save_success": "Expense added"
+    "manual_save_success": "Expense added",
+    "km_missing": "No km",
+    "gap_km_none": "Cost per km needs a mileage. There is no reading for this car yet.",
+    "gap_km_second": "Cost per km needs two readings apart in time. There is only one.",
+    "gap_km_cta": "Add a reading",
+    "gap_cost_none": "Cost per km needs a bill or a receipt. The kilometres are there."
   },
   "departure": {
     "title": "Departure & Preconditioning",
@@ -1163,6 +1168,10 @@
     "test": {
       "title": "Flux test notification",
       "body": "Push notifications are working."
+    },
+    "odometer_month_end": {
+      "title": "This month's mileage",
+      "body": "The month is ending. Add the mileage for {name} so cost per km can be worked out."
     }
   },
   "v2": {

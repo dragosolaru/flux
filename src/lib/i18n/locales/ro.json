@@ -590,7 +590,12 @@
     "manual_plate_label": "Număr înmatriculare",
     "manual_save_btn": "Salvează",
     "manual_cancel_btn": "Anulează",
-    "manual_save_success": "Cheltuială adăugată"
+    "manual_save_success": "Cheltuială adăugată",
+    "km_missing": "Fără km",
+    "gap_km_none": "Cost/km are nevoie de kilometraj. Nu avem nicio citire pentru mașina asta.",
+    "gap_km_second": "Cost/km are nevoie de două citiri la distanță în timp. Avem doar una.",
+    "gap_km_cta": "Adaugă o citire",
+    "gap_cost_none": "Cost/km are nevoie de o factură sau un bon. Kilometrii îi avem."
   },
   "departure": {
     "title": "Plecare & Preconditionare",
@@ -1163,6 +1168,10 @@
     "test": {
       "title": "Notificare de test Flux",
       "body": "Notificările push funcționează."
+    },
+    "odometer_month_end": {
+      "title": "Kilometrajul lunii",
+      "body": "Se încheie luna. Adaugă kilometrajul pentru {name} ca să avem cost/km."
     }
   },
   "v2": {

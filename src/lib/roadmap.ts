@@ -88,7 +88,7 @@ export const ROADMAP: Milestone[] = [
     gate: 2,
     goal: "Kilometrii ajung în aplicație",
     nextStep:
-      "Odometru din patru surse — la adăugarea mașinii, manual oricând, din ITP și facturi de service, din poza ecranului — plus memento lunar și gol onest când lipsesc două citiri.",
+      "Rezolvat. Toate patru surse merg — la adăugarea mașinii, manual oricând, din ITP și facturi de service, din poza ecranului — plus memento la final de lună și gol onest: /api/costs citește acum și odometer_readings (înainte se uita doar la trips, care pentru o mașină reală nu există), iar ecranul spune ce lipsește în loc de o liniuță. Nu estimează niciodată.",
     cost:
       "Fără două citiri la distanță în timp, cost/km și economia față de benzină rămân goale. Adică exact promisiunea din pagina de preț.",
   },

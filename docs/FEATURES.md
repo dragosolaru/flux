@@ -323,6 +323,15 @@ of them fail against the code as it was.
   the blended figure wearing a name it cannot support. Splitting it honestly
   needs the kilometres driven on home energy, and nothing records which electrons
   moved a car. Both were unused.
+- **The kilometres a paying customer actually has.** This route only ever looked
+  at `trips`, and a car nothing reads has none — the Tesla integration is
+  withdrawn and derivation needs telemetry. So `totalKm` was 0 for precisely the
+  people who pay, every cost-per-kilometre figure was null for them, and the
+  screen said "no data" about a car whose mileage the driver had typed in twice.
+  It now reads `odometer_readings` too (last minus first, two minimum — one
+  reading is a position, not a distance) and **prefers them over trips**: a
+  reading is what the driver saw on the dashboard, a derived trip is an inference
+  from snapshots.
 - **The day lost at the period edge.** `lte("started_at", "2026-09-30")` compares
   against midnight, so the last day's kilometres vanished while its costs stayed
   and cost/km came out high for no visible reason (`endOfDay()`). And a billing
@@ -1679,6 +1688,52 @@ and pins the agreement in eight assertions. The bug was a field one side forgot;
 a shape check across both is what catches it.
 
 **How to use it:** the *Add vehicle* button in the top bar or on `/garage`.
+
+### The month-end reminder, and the honest gap
+
+**The reminder.** `/api/cron/poll-vehicles` asks for this month's mileage once
+near the end of each month. It rides on the daily job rather than getting a cron
+of its own — that job already walks every active vehicle and already has the
+user's preferences and locale to hand.
+
+The window opens **three days out**, not on the last day, so a missed cron run
+does not cost the whole month; a month-keyed row in `vehicle_alert_state` (the
+same table as the weather alerts) is what stops it firing on the second and third
+day. It is written **after** the send, so a failure retries tomorrow. Real cars
+only: a simulator's odometer is invented, and asking its owner to check it is
+asking them to confirm a number the app made up. A reading already given this
+month silences it — asking for something already supplied is the fastest way to
+have a reminder switched off.
+
+The date logic is a pure function (`src/lib/vehicle/odometer-reminder.ts`)
+because a judgement about dates written inline is one nobody checks at the end of
+February. Twelve assertions cover 28-, 29-, 30- and 31-day months. **Running them
+under `TZ=Pacific/Kiritimati` found a defect:** `new Date(y, m + 1, 0)` builds
+midnight in the *server's* zone and `.getUTCDate()` then reads the previous day's
+number off it at any positive offset, so the month came out a day short and the
+window opened early — and it passed every test that ran in UTC.
+
+**The honest gap.** Cost per kilometre needs a cost and a distance, and it is the
+figure the pricing page promises. When it cannot be computed, `/api/costs`
+returns `kmSource` (`"odometer"` / `"trips"` / `null`) and `odometerReadings`, and
+the screen says **which half is missing** in a row with space for a sentence,
+linking to the card where a reading goes. A chip can only fit a dash, and a dash
+is a dead end nobody can tell from a broken screen.
+
+**It never estimates.** An assumed 15,000 km a year would fill this page with
+numbers indistinguishable from measurements, and cost per kilometre is the one
+figure here where being believed and being unverifiable is the worst combination
+available.
+
+**Key files:** `src/lib/vehicle/odometer-reminder.ts`,
+`src/lib/vehicle/__tests__/odometer-reminder.test.ts`,
+`src/app/api/cron/poll-vehicles/route.ts`,
+`src/app/api/cron/__tests__/odometer-reminder-wiring.test.ts`,
+`src/app/api/costs/route.ts`, `src/app/(dashboard)/costs/costs-client.tsx`.
+
+**Dependencies:** the existing notification fan-out (push / email / WhatsApp) and
+`CRON_SECRET`; gated by the same `isNotificationsEnabled()` flag as every other
+send.
 
 **Key files:** `supabase/migrations/053_vehicle_is_a_record.sql`,
 `src/lib/vehicle/record-odometer.ts`,

@@ -123,3 +123,41 @@ describe("the window at the period edge", () => {
     expect(reader).toContain("T23:59:59.999Z");
   });
 });
+
+describe("where the kilometres come from", () => {
+  it("reads odometer_readings at all, which is the whole gap", () => {
+    // This route only ever looked at `trips`, and a car nothing reads has none:
+    // the Tesla integration is withdrawn and derivation needs telemetry. So
+    // totalKm was 0 for precisely the people who pay, every cost-per-kilometre
+    // figure was null for them, and the screen said "no data" about a car whose
+    // mileage the driver had typed in twice.
+    expect(reader).toContain('.from("odometer_readings")');
+  });
+
+  it("needs two readings, because one is a position and not a distance", () => {
+    expect(reader).toContain("readings.length >= 2");
+  });
+
+  it("takes last minus first rather than summing gaps", () => {
+    // The same number, and the difference cannot drift.
+    expect(reader).toContain("readings[readings.length - 1]!.km - readings[0]!.km");
+  });
+
+  it("prefers the measured number over the derived one", () => {
+    // A reading is what the driver saw on the dashboard; a derived trip is an
+    // inference from snapshots.
+    expect(reader).toMatch(/odometerKm != null && odometerKm > 0\s*\?\s*"odometer"\s*:\s*tripKm > 0\s*\?\s*"trips"\s*:\s*null/);
+  });
+
+  it("tells the screen which input is missing instead of leaving a dash", () => {
+    // A dash is a dead end — nobody can tell a missing input from a broken
+    // screen. And it never estimates: an assumed 15,000 km a year would fill
+    // this page with numbers that look exactly like measurements.
+    expect(reader).toContain("kmSource,");
+    expect(reader).toContain("odometerReadings: readings.length");
+  });
+
+  it("applies the same end-of-day bound to readings as to trips", () => {
+    expect(reader).toContain('readingQuery.lte("recorded_at", endOfDay(parsed.data.to))');
+  });
+});

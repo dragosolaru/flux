@@ -590,7 +590,12 @@
     "manual_plate_label": "Rendszám",
     "manual_save_btn": "Mentés",
     "manual_cancel_btn": "Mégse",
-    "manual_save_success": "Kiadás hozzáadva"
+    "manual_save_success": "Kiadás hozzáadva",
+    "km_missing": "Nincs km",
+    "gap_km_none": "A kilométerenkénti költséghez kilométeróra-állás kell. Ehhez az autóhoz még nincs.",
+    "gap_km_second": "A kilométerenkénti költséghez két, időben elkülönülő leolvasás kell. Csak egy van.",
+    "gap_km_cta": "Leolvasás hozzáadása",
+    "gap_cost_none": "A kilométerenkénti költséghez számla vagy nyugta kell. A kilométerek megvannak."
   },
   "energy": {
     "smart_charge_title": "Okos töltés",
@@ -1163,6 +1168,10 @@
     "test": {
       "title": "Flux teszt értesítés",
       "body": "A push értesítések működnek."
+    },
+    "odometer_month_end": {
+      "title": "A hónap kilométerállása",
+      "body": "Vége a hónapnak. Add meg {name} kilométeróra-állását, hogy kiszámolható legyen a km-költség."
     }
   },
   "v2": {

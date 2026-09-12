@@ -140,7 +140,7 @@ export async function GET(request: Request) {
   if (parsed.data.to) tripQuery = tripQuery.lte("started_at", endOfDay(parsed.data.to));
 
   const { data: trips } = await tripQuery;
-  const totalKm = (trips ?? []).reduce(
+  const tripKm = (trips ?? []).reduce(
     (s: number, t: { distance_km: number | null; start_odometer_km: number | null; end_odometer_km: number | null }) => {
       const km =
         t.distance_km ??
@@ -152,13 +152,49 @@ export async function GET(request: Request) {
     0,
   );
 
+  // **Odometer readings, which is where a real car's kilometres actually are.**
+  //
+  // This route only ever looked at `trips`, and a car nothing reads has none —
+  // the Tesla integration is withdrawn and derivation needs telemetry. So
+  // `totalKm` was 0 for precisely the people who pay, every cost-per-kilometre
+  // figure was null for them, and the screen said "no data" about a car whose
+  // mileage the driver had typed in twice.
+  let readingQuery = supabase
+    .from("odometer_readings")
+    .select("km, recorded_at")
+    .eq("vehicle_id", parsed.data.vehicleId)
+    .order("recorded_at", { ascending: true });
+  if (parsed.data.from) readingQuery = readingQuery.gte("recorded_at", parsed.data.from);
+  if (parsed.data.to) readingQuery = readingQuery.lte("recorded_at", endOfDay(parsed.data.to));
+
+  const { data: readingRows } = await readingQuery;
+  const readings = (readingRows ?? []) as { km: number }[];
+
+  // Last minus first, not a sum of gaps: they are the same number, and the
+  // difference cannot drift. Two readings are the minimum — one reading is a
+  // position, not a distance.
+  const odometerKm =
+    readings.length >= 2 ? readings[readings.length - 1]!.km - readings[0]!.km : null;
+
+  // Readings win when there are enough of them. They are what the driver saw on
+  // the dashboard; a derived trip is an inference from snapshots, and where both
+  // exist the measured number is the one to divide by.
+  const kmSource: "odometer" | "trips" | null =
+    odometerKm != null && odometerKm > 0 ? "odometer" : tripKm > 0 ? "trips" : null;
+  const totalKm = kmSource === "odometer" ? odometerKm! : kmSource === "trips" ? tripKm : 0;
+
   // `totalCostRon` is the base for everything below. There is no second,
   // separately-attributed total any more: the rows already hold this vehicle's
   // share, so the sum of them is it. The savings chip and the cost-per-kilometre
   // chip used to be computed from two different totals, which is how the same
   // screen could show a cost per kilometre that did not reconcile with its own
   // saving.
-  const result: CostAggregation & { petrolEquivalentCostRon: number; totalKm: number } = {
+  const result: CostAggregation & {
+    petrolEquivalentCostRon: number;
+    totalKm: number;
+    kmSource: "odometer" | "trips" | null;
+    odometerReadings: number;
+  } = {
     totalCostRon,
     totalKwh,
     homeKwh,
@@ -170,6 +206,12 @@ export async function GET(request: Request) {
     monthlyTrend,
     petrolEquivalentCostRon: PETROL_COST_PER_KM * totalKm,
     totalKm,
+    // So the screen can say what is missing instead of "—". A dash is a dead
+    // end; "add a second reading" is an instruction someone can follow, and it
+    // is the difference between a gap that looks like a bug and one that looks
+    // like a next step.
+    kmSource,
+    odometerReadings: readings.length,
   };
 
   return NextResponse.json(result);

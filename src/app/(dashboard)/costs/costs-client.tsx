@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { DocumentStatusCard } from "@/components/costs/DocumentStatusCard";
 import { IngestCard } from "@/components/costs/IngestCard";
@@ -53,6 +54,8 @@ type CostsClientProps = Record<string, never>;
 interface CostsResponse extends CostAggregation {
   petrolEquivalentCostRon: number;
   totalKm: number;
+  kmSource: "odometer" | "trips" | null;
+  odometerReadings: number;
 }
 
 function fmt(n: number | null | undefined, decimals = 2) {
@@ -104,16 +107,22 @@ function buildKpiItems(
     accent: "text-chart-2",
   });
 
+  // Cost per kilometre needs a cost AND a distance, and it is the figure the
+  // pricing page promises. When it cannot be computed the chip says which half
+  // is missing rather than showing a dash, because a dash is a dead end and
+  // nobody can tell a missing input from a broken screen. It never estimates:
+  // a guessed cost per kilometre is the one number here that would be believed
+  // and could not be checked.
   items.push({
     icon: Car,
     value:
       data.costPerKmBlended != null
         ? fromRON(data.costPerKmBlended, 3)
-        : hasData
-          ? t("no_data")
-          : "—",
+        : data.kmSource === null
+          ? t("km_missing")
+          : t("no_data"),
     label: t("kpi_cost_per_km_blended"),
-    accent: "text-primary",
+    accent: data.costPerKmBlended != null ? "text-primary" : "text-muted-foreground",
   });
 
   items.push({
@@ -207,30 +216,65 @@ function MonthlyBarChart({ months }: { months: MonthlyBucket[] }) {
 
 // ─── KPI chips row ────────────────────────────────────────────────────────────
 
-function KpiChipsRow({ data }: { data: CostsResponse }) {
+function KpiChipsRow({ data, vehicleId }: { data: CostsResponse; vehicleId: string }) {
   const t = useTranslations("costs");
   const { fromRON } = useCurrency();
   const items = buildKpiItems(data, t, fromRON);
 
+  /**
+   * The honest gap.
+   *
+   * Cost per kilometre is what the pricing page promises, and it needs a cost
+   * and a distance. When one is missing the app says which, in a row with space
+   * for a sentence — a chip can only fit a dash, and a dash is a dead end
+   * nobody can tell from a broken screen.
+   *
+   * It does not estimate. An assumed 15,000 km a year would fill every figure
+   * on this page with numbers that look exactly like measurements, and this is
+   * the one place where being believed and being unverifiable is the worst
+   * combination available.
+   */
+  const gap =
+    data.costPerKmBlended != null
+      ? null
+      : data.kmSource === null
+        ? data.odometerReadings === 0
+          ? "km_none"
+          : "km_second"
+        : "cost_none";
+
   return (
-    <motion.div
-      variants={staggerContainer}
-      initial="hidden"
-      animate="visible"
-      className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scrollbar-none pb-1"
-    >
-      {items.map((item) => (
-        <motion.div key={item.label} variants={fadeInUp} className="snap-center">
-          <StatTile
-            icon={item.icon}
-            value={item.value}
-            label={item.label}
-            accent={item.accent}
-            className="min-w-[100px]"
-          />
-        </motion.div>
-      ))}
-    </motion.div>
+    <div className="space-y-2">
+      <motion.div
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scrollbar-none pb-1"
+      >
+        {items.map((item) => (
+          <motion.div key={item.label} variants={fadeInUp} className="snap-center">
+            <StatTile
+              icon={item.icon}
+              value={item.value}
+              label={item.label}
+              accent={item.accent}
+              className="min-w-[100px]"
+            />
+          </motion.div>
+        ))}
+      </motion.div>
+
+      {gap && (
+        <p className="text-2xs text-muted-foreground">
+          {t(`gap_${gap}`)}{" "}
+          {gap !== "cost_none" && (
+            <Link href={`/dashboard?v=${vehicleId}`} className="underline">
+              {t("gap_km_cta")}
+            </Link>
+          )}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -710,7 +754,7 @@ export function CostsClient(_: CostsClientProps) {
           {costsLoading ? (
             <KpiChipsSkeleton />
           ) : costsData ? (
-            <KpiChipsRow data={costsData} />
+            <KpiChipsRow data={costsData} vehicleId={vehicleId} />
           ) : null}
 
           {/* Monthly bar chart */}

@@ -590,7 +590,12 @@
     "manual_plate_label": "Immatriculation",
     "manual_save_btn": "Enregistrer",
     "manual_cancel_btn": "Annuler",
-    "manual_save_success": "Dépense ajoutée"
+    "manual_save_success": "Dépense ajoutée",
+    "km_missing": "Pas de km",
+    "gap_km_none": "Le coût au km a besoin d'un kilométrage. Aucun relevé pour cette voiture.",
+    "gap_km_second": "Le coût au km a besoin de deux relevés espacés dans le temps. Il n'y en a qu'un.",
+    "gap_km_cta": "Ajouter un relevé",
+    "gap_cost_none": "Le coût au km a besoin d'une facture ou d'un ticket. Les kilomètres sont là."
   },
   "energy": {
     "smart_charge_title": "Charge intelligente",
@@ -1163,6 +1168,10 @@
     "test": {
       "title": "Notification de test Flux",
       "body": "Les notifications push fonctionnent."
+    },
+    "odometer_month_end": {
+      "title": "Le kilométrage du mois",
+      "body": "Le mois se termine. Ajoute le kilométrage de {name} pour obtenir le coût au km."
     }
   },
   "v2": {
