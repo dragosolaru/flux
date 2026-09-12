@@ -72,7 +72,7 @@ export const ROADMAP: Milestone[] = [
     gate: 2,
     goal: "OCR-ul e verificat, nu presupus",
     nextStep:
-      "Corpus golden de 10–15 documente reale anonimizate, plus două poze de ecran. Regula: fiecare câmp ori corect, ori marcat needs_review. Nu există niciun test azi.",
+      "Jumătate rezolvat, onest. Corpus de 13 răspunsuri de extragere (RCA, ITP cu km, factură service cu două citiri, MOT în mile, poză de bord, factură combinată, bon în euro, extras de cont, plus răspunsuri malformate) — 39 de aserțiuni pe tot ce vine după model. Au ieșit două defecte: o dată greșit citită arunca toată extragerea, iar o zi inexistentă (2026-02-30) devenea altă dată. Ce rămâne: acuratețea modelului în sine, care are nevoie de documente reale și apeluri reale.",
     cost:
       "Produsul plătit e citirea documentelor. Că merge se sprijină pe faptul că a mers pe documentele autorului — o presupunere, nu o măsurătoare.",
   },

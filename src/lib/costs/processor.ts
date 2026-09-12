@@ -18,7 +18,15 @@ const VEHICLE_CATEGORIES = new Set([
   "operating", "maintenance", "financing", "incident", "driver",
 ]);
 
-function isVehicleDoc(parsed: ParsedDocument): boolean {
+/**
+ * Whether this belongs in the per-vehicle document vault.
+ *
+ * Exported to be tested. It is the fork that decides whether a document becomes
+ * a cost, goes in the vault, or is parked for review — and it decides it from a
+ * model's classification, so the cases worth pinning are the ones where the
+ * classification is partly wrong.
+ */
+export function isVehicleDoc(parsed: ParsedDocument): boolean {
   if (CAR_DOC_TYPES.includes(parsed.document_type as DocumentType)) return true;
   return parsed.category != null && VEHICLE_CATEGORIES.has(parsed.category);
 }

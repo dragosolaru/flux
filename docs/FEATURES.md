@@ -289,6 +289,55 @@ away is not undone on re-render.
 
 **Constants:** `PETROL_PRICE_RON = 7.5` (static RO national average; BNR has no fuel rate), `PETROL_L_PER_100KM = 7`.
 
+### The OCR pipeline has tests now
+
+It is the paid product and it had none. The boundary being tested is the one with
+a non-deterministic system: whatever the model returns arrives at a zod schema,
+and the pipeline's job is to turn a good response into a correct record and any
+other response into something **visibly incomplete** — never into something
+plausible and wrong, because a document filed `done` with a field quietly missing
+is one nobody looks at again. The rule throughout: *every field is either right,
+or the document is marked for review.*
+
+`document-parser.ts` now exports `parseEnergyResponse`, `parseCarResponse` and
+`stripJsonFence`, so the schemas are reachable without an API call — behind one
+they were untestable, so they were untested.
+
+**The corpus** (`__tests__/fixtures/extractions.ts`) is the JSON the extractor
+returns for documents this app meets: a Romanian RCA, an ITP with a mileage, a
+service invoice printing two readings, a UK MOT in miles, a dashboard photo, a
+combined gas-and-electricity bill, a euro fast-charge receipt, a bank statement
+that must be turned away — plus responses malformed the way a model malforms
+them: no confidence block, confidences as strings or above 1, an unknown
+category, an unknown document type, a mileage that is really the invoice total.
+Every payload is invented; **no real policy number, plate or person is in that
+file, and none may be added.**
+
+**What it does not test is the model's reading accuracy.** That needs real
+documents and real API calls. So the honest claim is: the pipeline's *handling*
+of extraction output is verified, the extraction itself is not — and 39
+assertions cover the former.
+
+**Two defects surfaced while writing them:**
+
+- **A misread date discarded the whole extraction.**
+  `new Date("2026-13-45").toISOString()` throws, deep inside the cost-record
+  writer, so one bad digit filed the document `error` and lost the expiry date,
+  the amount and the provider with it. Dates are now nulled individually and the
+  document goes to `needs_review` — which is fixed in a second, where `error`
+  means uploading again.
+- **A date that does not exist became a different date.** JavaScript rolls
+  `2026-02-30` over into March 2nd rather than refusing it. On the `valid_until`
+  of an insurance policy, two days is the difference between covered and not, so
+  a plain date must now round-trip (February 29th still passes in a leap year).
+
+**Key files:** `src/lib/ai/document-parser.ts`,
+`src/lib/ai/__tests__/document-parser.test.ts`,
+`src/lib/ai/__tests__/fixtures/extractions.ts`,
+`src/lib/costs/__tests__/confidence.test.ts`, `src/lib/costs/processor.ts`
+(`isVehicleDoc` is exported to be tested — it is the fork that decides vault vs
+cost vs review).
+
 ### `energy_costs.cost_ron` means one thing
 
 **This vehicle's share of the document, in RON.** Already attributed — reading

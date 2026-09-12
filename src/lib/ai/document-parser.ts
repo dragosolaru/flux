@@ -17,6 +17,42 @@ const CATEGORY_VALUES = [
   "energy", "other",
 ] as const;
 
+/**
+ * A date the model claims to have read, kept only if it is a date.
+ *
+ * Every date here ends up in `new Date(...)`, and `new Date("2026-13-45")` is an
+ * Invalid Date whose `.toISOString()` **throws**. That threw deep inside the
+ * cost-record writer, so one unreadable date discarded the entire extraction and
+ * filed the document `error` — the expiry date, the amount, the provider, all
+ * lost to a single mis-scanned digit.
+ *
+ * Nulling the field instead leaves everything else intact and sends the document
+ * to `needs_review`, which is the rule this pipeline runs on: every field is
+ * either right, or the document is marked for review. A document in review can
+ * be fixed in a second; one in `error` has to be uploaded again.
+ */
+function isRealDate(value: string): boolean {
+  const t = new Date(value).getTime();
+  if (Number.isNaN(t)) return false;
+
+  // **A plain date has to round-trip.** JavaScript rolls a date that does not
+  // exist over into one that does: `new Date("2026-02-30")` is March 2nd, not an
+  // error. So a misread day silently becomes a different date — and on the
+  // `valid_until` of an insurance policy, two days is the difference between
+  // covered and not. A datetime is left to the NaN check above; the rollover
+  // only bites the YYYY-MM-DD form the prompts ask for.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(value).toISOString().slice(0, 10) === value;
+  }
+  return true;
+}
+
+const dateString = z
+  .string()
+  .nullable()
+  .default(null)
+  .transform((v) => (v != null && isRealDate(v) ? v : null));
+
 const ConfidenceSchema = z.object({
   document_type: z.number().min(0).max(1).catch(0),
   total_kwh: z.number().min(0).max(1).catch(0),
@@ -32,9 +68,9 @@ const ParsedDocumentSchema = z.object({
   category: z.enum(CATEGORY_VALUES).nullable().catch(null).default(null),
   has_non_electricity_items: z.boolean().default(false),
   provider_name: z.string().nullable().default(null),
-  period_start: z.string().nullable().default(null),
-  period_end: z.string().nullable().default(null),
-  session_timestamp: z.string().nullable().default(null),
+  period_start: dateString,
+  period_end: dateString,
+  session_timestamp: dateString,
   total_kwh: z.number().nullable().default(null),
   price_per_kwh: z.number().nullable().default(null),
   electricity_cost: z.number().nullable().default(null),
@@ -43,8 +79,8 @@ const ParsedDocumentSchema = z.object({
   charger_network: z.string().nullable().default(null),
   location_name: z.string().nullable().default(null),
   plate_number: z.string().nullable().optional(),
-  valid_from: z.string().nullable().optional(),
-  valid_until: z.string().nullable().optional(),
+  valid_from: dateString,
+  valid_until: dateString,
   issuer: z.string().nullable().optional(),
   confidence: ConfidenceSchema,
 });
@@ -68,8 +104,8 @@ const CarDocSchema = z.object({
   label: z.string().max(60).nullable().default(null),
   category: z.enum(CATEGORY_VALUES).nullable().catch(null).default(null),
   plate_number: z.string().nullable().default(null),
-  valid_from: z.string().nullable().default(null),
-  valid_until: z.string().nullable().default(null),
+  valid_from: dateString,
+  valid_until: dateString,
   issuer: z.string().nullable().default(null),
   provider_name: z.string().nullable().default(null),
   cost_total: z.number().nullable().default(null),
@@ -154,7 +190,32 @@ async function callClaude(contentBlocks: ContentBlock[]): Promise<string> {
     .map((b) => (b as { type: "text"; text: string }).text)
     .join("");
 
+  return stripJsonFence(text);
+}
+
+/**
+ * The prompt says "no markdown fences". The model complies most of the time,
+ * which is the worst frequency: a fence that appears on one document in fifty
+ * turns into a parse error nobody can reproduce.
+ */
+export function stripJsonFence(text: string): string {
   return text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+}
+
+/**
+ * Validate a model response without calling the model.
+ *
+ * Exported for the same reason the guards were: this is the boundary with a
+ * non-deterministic system, and its entire job is to survive whatever comes
+ * back. Behind an API call it was untestable, so it was untested — in the part
+ * of the app people pay for.
+ */
+export function parseEnergyResponse(raw: unknown): ParsedDocument {
+  return ParsedDocumentSchema.parse(raw);
+}
+
+export function parseCarResponse(raw: unknown): ParsedDocument {
+  return mapCarDoc(raw);
 }
 
 export type ParseVariant = "energy" | "car";
@@ -238,11 +299,9 @@ export async function parseDocumentBytes(
   variant: ParseVariant = "energy",
 ): Promise<ParsedDocument> {
   if (variant === "car") {
-    return mapCarDoc(await extractJson(base64, mimeType, CAR_DOCUMENT_EXTRACTION_PROMPT));
+    return parseCarResponse(await extractJson(base64, mimeType, CAR_DOCUMENT_EXTRACTION_PROMPT));
   }
-  return ParsedDocumentSchema.parse(
-    await extractJson(base64, mimeType, DOCUMENT_EXTRACTION_PROMPT),
-  );
+  return parseEnergyResponse(await extractJson(base64, mimeType, DOCUMENT_EXTRACTION_PROMPT));
 }
 
 export async function parseDocument(doc: Document): Promise<ParsedDocument> {
