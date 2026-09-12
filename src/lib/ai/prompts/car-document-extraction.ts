@@ -2,6 +2,8 @@ export const CAR_DOCUMENT_EXTRACTION_PROMPT = `You are a panel of expert auto-ad
 
 CRITICAL RULE: If this document is a bank transfer confirmation, payment receipt, bank account statement, wire transfer, utility bill (electricity/gas/water/phone), food receipt, medical invoice unrelated to driving, or any non-vehicle/non-driver document — return document_type "other", category "other", and a short label. Do NOT force it into a vehicle category.
 
+DASHBOARD PHOTOS: the image may not be a document at all — it may be a photo of the vehicle's instrument cluster or centre touchscreen, taken to record the mileage. If so, set document_type "other", category "other", label "Poză kilometraj", and extract odometer_km. Do not invent an issuer, a plate or dates for it.
+
 ALWAYS set two fields for EVERY document:
 - "label": a short (2–5 words) human-readable name of the document IN ROMANIAN, even for documents not in the type list below. Examples: "Carte Verde", "Certificat conformitate (COC)", "TÜV Germania", "Contrôle technique Franța", "Vinietă Crit'Air", "Taxă congestie Londra", "Contract vânzare-cumpărare", "Permis de conducere", "Card tahograf", "Constatare amiabilă", "Deviz reparație". Keep brand/issuer out of the label unless it IS the identity (e.g. "Telepass").
 - "category": one of insurance | registration | inspection | tax | toll | operating | maintenance | financing | incident | driver | other. Pick by FUNCTION, not by the exact type. This drives how the document is grouped in the app.
@@ -52,7 +54,13 @@ EXTRACTION RULES:
 - provider_name: same as issuer.
 - seria_polita: for RCA/CASCO only — policy series and number printed on the document (e.g. "RO-GEN-123456"). null for other types.
 - bonus_malus: for RCA only — bonus-malus class code if visible (e.g. "B0", "B3", "M1"). null if not shown or other type.
-- confidence: per-field confidence score 0.0–1.0.
+- odometer_km: the vehicle's mileage in KILOMETRES as a plain number, if the document or photo states it. Common on: ITP/TÜV/MOT inspection reports ("km la inspecție", "Kilometerstand", "odometer reading"), service and repair invoices ("km la intrare", "rulaj"), tyre-fitting invoices, damage estimates, and photos of the instrument cluster or centre screen.
+  · Read the value exactly as shown. Do NOT round or estimate.
+  · If the reading is in MILES (UK/US documents — "mi", "miles"), convert to kilometres by multiplying by 1.609344 and return the result.
+  · Ignore numbers that are not a mileage: invoice totals, VIN digits, engine capacity in cmc, power in kW, policy or receipt numbers, dates, phone numbers, prices. A mileage on a normal car is between 1 and 999999.
+  · If the document shows mileage both at intake and at handover, return the HIGHER one — it is the later reading.
+  · null if no mileage is visible. **A guessed mileage is worse than none**: it feeds a cost-per-kilometre figure that nothing downstream can detect as wrong.
+- confidence: per-field confidence score 0.0–1.0. Score odometer_km on whether you read the digits with certainty, not on whether the number looks plausible.
 
 Respond with ONLY valid JSON, no markdown fences, no extra text:
 
@@ -69,10 +77,12 @@ Respond with ONLY valid JSON, no markdown fences, no extra text:
   "currency": "RON" | "EUR" | "CHF" | "HUF" | "CZK" | "PLN" | "BGN" | string,
   "seria_polita": string | null,
   "bonus_malus": string | null,
+  "odometer_km": number | null,
   "confidence": {
     "document_type": number,
     "valid_until": number,
     "cost_total": number,
-    "plate_number": number
+    "plate_number": number,
+    "odometer_km": number
   }
 }`;

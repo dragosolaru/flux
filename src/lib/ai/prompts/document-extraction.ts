@@ -26,7 +26,7 @@ TIPURI DE DOCUMENTE:
 - "spare_parts" — factură piese auto de schimb (piese, filtre, baterie 12V, geam, parbriz, componente separate — fără manoperă)
 - "ferry" — chitanță trecere feribot (ferry, pod plutitor, traversare fluviu, Calafat, Orșova)
 - "other" — altceva legat de vehicul sau șofer dar care NU e în lista de mai sus: Carte Verde, certificat conformitate (COC), inspecții străine (TÜV/MOT/Contrôle technique), zonă emisii (Crit'Air, Umweltplakette), taxă congestie, contract vânzare-cumpărare, permis de conducere, atestat, card tahograf, certificat medical șofer, constatare amiabilă, deviz reparație. SAU documente non-vehicul: transfer bancar, extras cont, factură apă/telefon/internet, bon alimentar, factură medicală.
-- "unknown" — documentul nu poate fi identificat
+- "unknown" — documentul nu poate fi identificat. FOLOSEȘTE "unknown" și pentru o fotografie a bordului sau a ecranului central al mașinii (poză cu kilometrajul) — nu e un document, iar pasul următor o citește cu promptul specializat.
 
 PENTRU ORICE DOCUMENT setează DOUĂ câmpuri suplimentare:
 - "label": nume scurt (2–5 cuvinte) lizibil, ÎN ROMÂNĂ, al documentului — chiar dacă tipul e "other". Ex: "Carte Verde", "TÜV Germania", "Vinietă Crit'Air", "Contract vânzare-cumpărare", "Permis de conducere", "Constatare amiabilă", "Factură curent acasă", "Bon încărcare EV".

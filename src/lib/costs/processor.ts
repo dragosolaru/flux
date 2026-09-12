@@ -6,6 +6,8 @@ import { matchChargingSession } from "./session-matcher";
 import type { Document, DocumentType, ParsedDocument } from "@/types/costs";
 import { CAR_DOC_TYPES } from "@/lib/documents/car-doc-types";
 import { HOME_BILL_DEFAULT_PERIOD_DAYS } from "./constants";
+import { recordReading } from "@/lib/vehicle/record-odometer";
+import { logServer } from "@/lib/debug-log";
 
 export const CONFIDENCE_THRESHOLD = 0.7;
 
@@ -33,6 +35,66 @@ export function averageConfidence(c: ParsedDocument["confidence"]): number {
   const vals = Object.values(c).filter((v): v is number => typeof v === "number");
   if (vals.length === 0) return 0;
   return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+/**
+ * The mileage an ITP report or a service invoice happens to state.
+ *
+ * Second-class on purpose. The reason someone uploads an ITP certificate is the
+ * expiry date; the mileage is a bonus, so **nothing here may fail the
+ * document** — a refused or unstorable reading is logged and the certificate
+ * still lands with its date intact.
+ *
+ * It goes through `recordReading`, the same writer and the same two guards the
+ * typed-by-hand route uses. That is the point of having extracted them: the OCR
+ * path reads far more numbers than a person types, and a misread digit is
+ * indistinguishable from a real reading once it is in the table.
+ */
+async function recordExtractedOdometer(
+  vehicleId: string,
+  parsed: ParsedDocument,
+  refDate: Date,
+): Promise<boolean> {
+  const km = parsed.odometer_km;
+  if (km == null) return false;
+
+  const confidence = parsed.confidence.odometer_km ?? 0;
+  if (confidence < CONFIDENCE_THRESHOLD) {
+    logServer(
+      "info",
+      "odometer/document",
+      `skipped ${km} km at confidence ${confidence.toFixed(2)}`,
+    );
+    return false;
+  }
+
+  // The date on the document, not today: an invoice uploaded in December for a
+  // service in March records March's mileage. Getting this wrong would not
+  // produce a wrong reading, it would produce a wrong *rate* — two readings in
+  // the wrong order is how the jump guard starts refusing honest numbers.
+  const recordedAt = (Number.isNaN(refDate.getTime()) ? new Date() : refDate).toISOString();
+
+  const result = await recordReading(createSupabaseAdminClient(), {
+    vehicleId,
+    km,
+    recordedAt,
+    source: parsed.document_type === "other" ? "photo" : "document",
+    confidence,
+  });
+
+  if (!result.ok && result.reason !== "duplicate") {
+    logServer(
+      "warn",
+      "odometer/document",
+      result.reason === "rejected"
+        ? `refused ${km} km: ${result.rejection.code} (previous ${result.rejection.previousKm})`
+        : `failed ${km} km: ${result.message}`,
+    );
+  }
+
+  // A duplicate counts: the same photo uploaded twice did produce the reading,
+  // it just produced it the first time.
+  return result.ok || result.reason === "duplicate";
 }
 
 export async function processDocument(documentId: string): Promise<void> {
@@ -64,13 +126,23 @@ export async function processDocument(documentId: string): Promise<void> {
     // Decide vault membership from the final (richer) result.
     const isCarDoc = isVehicleDoc(finalParsed);
 
+    const refDate = finalParsed.valid_until
+      ? new Date(finalParsed.valid_until)
+      : finalParsed.valid_from
+        ? new Date(finalParsed.valid_from)
+        : new Date();
+
+    // Before the fork, not inside the car-document branch. A photo of the
+    // instrument cluster is the clearest case of a mileage worth having and it
+    // classifies as `other` — it is not a document, so it has no type and no
+    // vehicle category, and it would have fallen straight through to
+    // needs_review with the reading discarded.
+    const odometerRecorded = doc.vehicle_id
+      ? await recordExtractedOdometer(doc.vehicle_id as string, finalParsed, refDate)
+      : false;
+
     if (isCarDoc) {
       if (doc.vehicle_id) {
-        const refDate = finalParsed.valid_until
-          ? new Date(finalParsed.valid_until)
-          : finalParsed.valid_from
-            ? new Date(finalParsed.valid_from)
-            : new Date();
         const exchangeRate = await getExchangeRate(finalParsed.currency ?? "RON", refDate);
         const costTotal = finalParsed.cost_total ?? 0;
         const amountRon = costTotal > 0 ? costTotal * exchangeRate : null;
@@ -100,7 +172,11 @@ export async function processDocument(documentId: string): Promise<void> {
     if (finalParsed.document_type === "gas_bill" || finalParsed.document_type === "petrol_receipt" || finalParsed.document_type === "other") {
       await supabase.from("documents").update({
         document_type: finalParsed.document_type,
-        status: "needs_review",
+        // A photo of the instrument cluster lands here — it is not a document,
+        // so it has no type and no vehicle category. It did its job the moment
+        // the reading was stored, so asking someone to review it would be
+        // asking them to review a completed task.
+        status: odometerRecorded ? "done" : "needs_review",
         parsed_json: finalParsed,
         confidence: avgConf,
         processed_at: new Date().toISOString(),

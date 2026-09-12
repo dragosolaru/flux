@@ -1614,6 +1614,32 @@ the car's screen and the reading lifted off an ITP certificate arrive through th
 OCR pipeline into the same table, but neither is always to hand, so typing it is
 the path that always works.
 
+**Three of the four sources are now live.** Typed by hand (the card, and the
+opening reading on the add-vehicle form), and **lifted off a document by the OCR
+pipeline**: ITP/TÜV/MOT reports, service and tyre invoices, damage estimates —
+and a photo of the instrument cluster or centre screen, which is the clearest
+case of all and the one that needed the most care, because it is not a document.
+Pass 1 classifies it `unknown` so the richer car prompt runs; the car prompt
+returns `other` for it, so the reading is recorded **before** the car-document
+fork rather than inside it, and the photo is marked `done` once its only content
+has been read — asking someone to review it would be asking them to review a
+completed task.
+
+The prompt converts miles (`× 1.609344`; a UK MOT read as kilometres understates
+mileage by 38% and inflates every cost/km figure by the same amount), takes the
+**higher** of intake and handover when a service invoice prints both, is given
+the list of look-alike numbers to ignore (invoice totals, VIN digits, cmc, kW,
+policy numbers), and is told plainly that **a guessed mileage is worse than
+none**. The schema drops anything outside 1–999,999 and sends an unparseable
+value to `null` rather than failing the document: the reason someone uploads an
+ITP certificate is the expiry date, and a bad mileage must not cost them that.
+Nothing in the odometer path can fail a document — a refusal is logged.
+
+A mileage confidence is carried **only when a mileage was read**. An RCA policy
+has none, and a 0 would be averaged in and drag a flawless extraction under the
+0.7 threshold — the same way three padded zeroes once made it impossible for any
+car document to reach `done`.
+
 **The two guards are the whole point of that route.** Cost per kilometre is a
 difference between two readings, so one bad reading poisons every figure after
 it — and the dangerous error is not a crash, it is a plausible number: **79,449
@@ -1622,9 +1648,21 @@ it. An odometer only ever increases, and it increases at a rate a car can
 achieve, so a reading below the previous one and a jump implying more than
 1,000 km a day are both refused with `422` and their own error codes — the card
 then says which happened, because a driver can fix a typo they are told about and
-can only retry one they are not. The gap is measured in days rather than assumed,
-with a floor of an hour so a same-minute correction is bounded rather than
-infinite. Nine tests pin all of it.
+can only retry one they are not. The gap is measured in days rather than assumed.
+
+Both guards now live in **`src/lib/vehicle/record-odometer.ts`**, the one place a
+reading gets written, because OCR became a second writer and two similar-looking
+guard blocks that must never diverge is exactly the thing to have one of — the
+machine reads far more numbers than a person types. The route keeps only the
+translation to HTTP; `guards.test.ts` shrank to that, and the arithmetic is now
+unit-tested against real values instead of asserted as source text.
+
+**That change immediately found a defect.** The ceiling was pro-rated inside a
+day, so 900 km recorded sixteen hours after the last reading was refused — and
+900 km in sixteen hours is Bucharest to Vienna, not a typo. The constant means
+"nobody drives further than this in a day", not "nobody sustains this rate", so
+the gap is floored at one full day. Eleven assertions on the arithmetic, seven on
+the HTTP mapping, fifteen on the extraction.
 
 **And the form now asks.** `AddVehicleModal` opens with the question that
 changes the rest of it — *my car* or *simulator* — starting on **my car**, and
@@ -1643,8 +1681,13 @@ a shape check across both is what catches it.
 **How to use it:** the *Add vehicle* button in the top bar or on `/garage`.
 
 **Key files:** `supabase/migrations/053_vehicle_is_a_record.sql`,
+`src/lib/vehicle/record-odometer.ts`,
+`src/lib/vehicle/__tests__/record-odometer.test.ts`,
 `src/app/api/vehicles/route.ts`,
+`src/app/api/vehicles/[vehicleId]/odometer/route.ts`,
 `src/app/api/vehicles/[vehicleId]/record/route.ts`,
+`src/lib/ai/prompts/car-document-extraction.ts`, `src/lib/ai/document-parser.ts`,
+`src/lib/ai/__tests__/odometer-extraction.test.ts`, `src/lib/costs/processor.ts`,
 `src/components/onboarding/AddVehicleModal.tsx`,
 `src/components/onboarding/__tests__/add-vehicle-contract.test.ts`,
 `src/components/vehicle/VehicleRecordCard.tsx`,

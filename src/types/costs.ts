@@ -78,6 +78,12 @@ export interface ParsedDocument {
   issuer?: string | null;
   seria_polita?: string | null;
   bonus_malus?: string | null;
+  /**
+   * Mileage in kilometres, when the document states one — ITP reports, service
+   * invoices, and photos of the instrument cluster all do. Miles are converted
+   * during extraction, so this is always kilometres.
+   */
+  odometer_km?: number | null;
   // Every field is optional: a vehicle document reports no kWh and no billing
   // period, and padding those with 0 dragged the average below the review
   // threshold no matter how good the extraction was. Absent means "not part of
@@ -89,6 +95,8 @@ export interface ParsedDocument {
     period_start?: number;
     session_timestamp?: number;
     valid_until?: number;
+    /** Present only when a mileage was actually read. See above — an RCA has none. */
+    odometer_km?: number;
   };
 }
 

@@ -54,6 +54,13 @@ const CarDocConfidenceSchema = z.object({
   valid_until: z.number().min(0).max(1).catch(0),
   cost_total: z.number().min(0).max(1).catch(0),
   plate_number: z.number().min(0).max(1).catch(0),
+  /**
+   * Optional, and that matters. An RCA policy has no mileage on it, so a 0 here
+   * would be counted by `averageConfidence` and drag a flawless extraction
+   * under the 0.7 threshold — the same way three padded zeroes once made it
+   * impossible for any car document to reach `done`.
+   */
+  odometer_km: z.number().min(0).max(1).optional(),
 });
 
 const CarDocSchema = z.object({
@@ -67,6 +74,15 @@ const CarDocSchema = z.object({
   provider_name: z.string().nullable().default(null),
   cost_total: z.number().nullable().default(null),
   currency: z.string().default("RON"),
+  /**
+   * Bounded rather than merely nullable. The extractor is told to ignore
+   * invoice totals and VIN digits, but the failure mode to defend against is a
+   * number that *is* a mileage-shaped number and is not one — so anything
+   * outside what a car can read is dropped here rather than becoming a reading.
+   * `catch` sends an unparseable value to null instead of failing the whole
+   * document: a bad mileage must not cost someone their insurance expiry date.
+   */
+  odometer_km: z.number().positive().max(999_999).nullable().catch(null).default(null),
   confidence: CarDocConfidenceSchema,
 });
 
@@ -190,6 +206,7 @@ function mapCarDoc(raw: unknown): ParsedDocument {
     valid_from: carDoc.valid_from,
     valid_until: carDoc.valid_until,
     issuer: carDoc.issuer,
+    odometer_km: carDoc.odometer_km,
     // Only what a vehicle document actually has. These three used to be 0,
     // which averageConfidence then counted: a flawless extraction scored
     // (1+0+1+0+0+1)/6 = 0.5 against a 0.7 threshold, so no car document could
@@ -199,6 +216,10 @@ function mapCarDoc(raw: unknown): ParsedDocument {
       document_type: carDoc.confidence.document_type,
       cost_total: carDoc.confidence.cost_total,
       valid_until: carDoc.confidence.valid_until,
+      // Carried only when there was a mileage to read, for the same reason.
+      ...(carDoc.odometer_km != null
+        ? { odometer_km: carDoc.confidence.odometer_km ?? 0 }
+        : {}),
     },
   };
 }
