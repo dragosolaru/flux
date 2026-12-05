@@ -38,3 +38,16 @@ Add or update a section with: **what it does**, **how to use it** (the API
 route or UI entry point), **key files**, and **dependencies**. Keep entries
 short and skimmable — the goal is fast, cheap onboarding for the next reader.
 Update this doc in the SAME commit as the feature.
+
+## Incubator de idei
+
+La finalul unei sesiuni cu schimbări importante, actualizează fișa acestui proiect din
+incubator și rândul lui din Sheet-ul „Incubator de idei” (Google Drive, folderul
+**Dragos + Agnes / Incubator de idei**).
+
+- Fișa proiectului: **„Fișă - Flux”**.
+- Citește mai întâi **„00 CITEȘTE - reguli incubator”** și respectă-l întocmai:
+  secțiunile sunt fixe, cele de stare se rescriu (nu se adaugă la ele), jurnalul primește
+  un singur rând pe sesiune, fără cod, comenzi, căi de fișiere sau secrete.
+- În Sheet se schimbă doar **Stare**, **Următorul pas** și, dacă s-a schimbat,
+  **Problema rezolvată**. Notele 1-5 și rândurile altor proiecte nu se ating.
